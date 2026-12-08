@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../../services/api";
+import { HARYANA_TOPICS } from "../../constants/haryanaTopics";
 
 const TIME_LIMITS = {
   Easy: 45 * 60,
@@ -13,6 +14,10 @@ function Test() {
   const navigate = useNavigate();
 
   const [difficulty, setDifficulty] = useState("Medium");
+  const [selectedTopic, setSelectedTopic] = useState("All Haryana GK");
+
+const isHaryanaGK =
+  String(category || "").trim().toLowerCase() === "haryana gk";
   const [questions, setQuestions] = useState([]);
   const [activeDifficulty, setActiveDifficulty] = useState("Medium"); // jo actually use hui
   const [started, setStarted] = useState(false);
@@ -64,31 +69,42 @@ function Test() {
       // 1) Selected difficulty → 2) Medium fallback → 3) koi bhi available
       const tryLoad = async (diff) => {
         try {
-          const r = await API.get("/api/question-banks/get", {
-            params: { category, difficulty: diff, count: 50 },
-          });
+       const r = await API.get("/api/question-banks/get", {
+  params: {
+    category,
+    difficulty: diff,
+    count: 50,
+    ...(isHaryanaGK ? { topic: selectedTopic } : {}),
+  },
+});
           return r.data?.questions?.length ? r : null;
         } catch {
           return null;
         }
       };
 
-      let res = await tryLoad(difficulty);
+          let res = await tryLoad(difficulty);
       let usedDiff = difficulty;
 
-      if (!res && difficulty !== "Medium") {
-        res = await tryLoad("Medium");
-        if (res) usedDiff = "Medium";
-      }
-      if (!res) {
-        for (const d of ["Easy", "Medium", "Hard"]) {
-          if (d !== difficulty) {
-            res = await tryLoad(d);
-            if (res) { usedDiff = d; break; }
+      // Non-Haryana categories ka purana fallback same rahega
+      if (!isHaryanaGK) {
+        if (!res && difficulty !== "Medium") {
+          res = await tryLoad("Medium");
+          if (res) usedDiff = "Medium";
+        }
+
+        if (!res) {
+          for (const d of ["Easy", "Medium", "Hard"]) {
+            if (d !== difficulty) {
+              res = await tryLoad(d);
+              if (res) {
+                usedDiff = d;
+                break;
+              }
+            }
           }
         }
       }
-
       const qs = res?.data?.questions || [];
       if (!qs.length) {
         alert(
@@ -337,6 +353,30 @@ function Test() {
                   🔴 Hard
                 </option>
               </select>
+
+                            {isHaryanaGK && (
+                <div>
+                  <label className="text-white/70 text-sm font-semibold block mb-2">
+                    Select Haryana GK Topic
+                  </label>
+
+                  <select
+                    className="w-full bg-white/10 border border-white/20 text-white p-3 rounded-xl"
+                    value={selectedTopic}
+                    onChange={(e) => setSelectedTopic(e.target.value)}
+                  >
+                    {HARYANA_TOPICS.map((topic) => (
+                      <option
+                        key={topic}
+                        value={topic}
+                        className="bg-gray-800"
+                      >
+                        {topic}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-400/20 text-sm">
                 <p className="text-white/80 font-semibold">

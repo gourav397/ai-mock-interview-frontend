@@ -307,12 +307,21 @@ function QuizBattle() {
     }
   };
 
-  const playerName = (participant) =>
-    participant?.user?.name ||
-    participant?.user?.fullName ||
-    participant?.user?.email ||
-    "Student";
+ const playerName = (participant) => {
+  const user = participant?.user;
 
+  if (user && typeof user === "object") {
+    return (
+      user.name ||
+      user.fullName ||
+      user.username ||
+      user.email ||
+      "Student"
+    );
+  }
+
+  return participant?.name || participant?.fullName || "Student";
+};
  const getResultForMe = () => {
   if (!results) return null;
 
