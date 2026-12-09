@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../../services/api";
-import { HARYANA_TOPICS } from "../../constants/haryanaTopics";
-
+import { GROUP_D_TOPICS } from "../../constants/haryanaTopics";
 const TIME_LIMITS = {
   Easy: 45 * 60,
   Medium: 60 * 60,
@@ -14,10 +13,15 @@ function Test() {
   const navigate = useNavigate();
 
   const [difficulty, setDifficulty] = useState("Medium");
-  const [selectedTopic, setSelectedTopic] = useState("All Haryana GK");
+const topicOptions = GROUP_D_TOPICS[category] || [];
 
-const isHaryanaGK =
-  String(category || "").trim().toLowerCase() === "haryana gk";
+const [selectedTopic, setSelectedTopic] = useState(
+  topicOptions[0] || ""
+);
+
+useEffect(() => {
+  setSelectedTopic(topicOptions[0] || "");
+}, [category]);
   const [questions, setQuestions] = useState([]);
   const [activeDifficulty, setActiveDifficulty] = useState("Medium"); // jo actually use hui
   const [started, setStarted] = useState(false);
@@ -74,8 +78,7 @@ const isHaryanaGK =
     category,
     difficulty: diff,
     count: 50,
-    ...(isHaryanaGK ? { topic: selectedTopic } : {}),
-  },
+...(topicOptions.length ? { topic: selectedTopic } : {}),  },
 });
           return r.data?.questions?.length ? r : null;
         } catch {
@@ -87,7 +90,7 @@ const isHaryanaGK =
       let usedDiff = difficulty;
 
       // Non-Haryana categories ka purana fallback same rahega
-      if (!isHaryanaGK) {
+     if (!topicOptions.length) {
         if (!res && difficulty !== "Medium") {
           res = await tryLoad("Medium");
           if (res) usedDiff = "Medium";
@@ -354,29 +357,25 @@ const isHaryanaGK =
                 </option>
               </select>
 
-                            {isHaryanaGK && (
-                <div>
-                  <label className="text-white/70 text-sm font-semibold block mb-2">
-                    Select Haryana GK Topic
-                  </label>
+                       {topicOptions.length > 0 && (
+  <div>
+    <label className="text-white/70 text-sm font-semibold block mb-2">
+      Select Topic
+    </label>
 
-                  <select
-                    className="w-full bg-white/10 border border-white/20 text-white p-3 rounded-xl"
-                    value={selectedTopic}
-                    onChange={(e) => setSelectedTopic(e.target.value)}
-                  >
-                    {HARYANA_TOPICS.map((topic) => (
-                      <option
-                        key={topic}
-                        value={topic}
-                        className="bg-gray-800"
-                      >
-                        {topic}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+    <select
+      className="w-full bg-white/10 border border-white/20 text-white p-3 rounded-xl"
+      value={selectedTopic}
+      onChange={(e) => setSelectedTopic(e.target.value)}
+    >
+      {topicOptions.map((topic) => (
+        <option key={topic} value={topic} className="bg-gray-800">
+          {topic}
+        </option>
+      ))}
+    </select>
+  </div>
+)}
 
               <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-400/20 text-sm">
                 <p className="text-white/80 font-semibold">
