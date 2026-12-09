@@ -22,31 +22,67 @@ const categories = [
   "FSSAI", "IB ACIO", "Delhi Subordinate Services", "State Cooperative Exams"
 ];
 
+const normalizeCategory = (value) =>
+  String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
 function Category() {
   const navigate = useNavigate();
+
   const [bankCounts, setBankCounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     const fetchCounts = async () => {
       try {
-        const res = await API.get("/question-banks/overview");
-        setBankCounts(Array.isArray(res.data) ? res.data : []);
+       const res = await API.get("/api/question-banks/overview", {
+  timeout: 40000,
+});
+        const data = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.data)
+            ? res.data.data
+            : [];
+
+        if (!data.length) {
+          throw new Error("No question bank data received");
+        }
+
+        if (active) {
+          setBankCounts(data);
+          setLoading(false);
+          setLoadError(false);
+        }
+
+        console.log("Question counts loaded:", data);
       } catch (error) {
-        console.error("Question counts load error:", error);
+        console.error("Question counts error:", error);
+
+        if (active) {
+          setLoadError(true);
+          setLoading(false);
+        }
       }
     };
 
     fetchCounts();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const getCounts = (category) => {
-    return bankCounts
-      .filter(
-        (bank) =>
-          bank.category?.trim().toLowerCase() ===
-          category.trim().toLowerCase()
-      )
-      .reduce((total, bank) => total + Number(bank.count || 0), 0);
+    const normalized = normalizeCategory(category);
+
+    return bankCounts.reduce((total, bank) => {
+      if (normalizeCategory(bank.category) === normalized) {
+        return total + Math.max(0, Number(bank.count) || 0);
+      }
+      return total;
+    }, 0);
   };
 
   return (
@@ -58,6 +94,12 @@ function Category() {
           Har category me Easy • Medium • Hard questions available hain — roz naye add hote hain.
         </p>
 
+        {loadError && (
+          <p className="text-red-600 mt-4">
+            Questions count load nahi ho paya. Please refresh.
+          </p>
+        )}
+
         <div className="grid md:grid-cols-4 gap-5 mt-8">
           {categories.map((cat) => {
             const total = getCounts(cat);
@@ -67,11 +109,13 @@ function Category() {
                 <h2 className="font-bold text-lg">{cat}</h2>
 
                 <p className="text-sm font-semibold text-blue-700 mt-3">
-                  Total Questions: {total}
+                  Total Questions: {loading ? "Loading..." : total}
                 </p>
 
                 <button
-                  onClick={() => navigate(`/test/${encodeURIComponent(cat)}`)}
+                  onClick={() =>
+                    navigate(`/test/${encodeURIComponent(cat)}`)
+                  }
                   className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
                 >
                   Start Test
