@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import API from "../../services/api";
 
 function Login() {
@@ -28,26 +28,25 @@ function Login() {
 
       const res = await API.post("/api/auth/login", formData);
 
-      // ─── FIX: Store token BOTH separately AND inside user object ───
       localStorage.setItem("token", res.data.token);
 
-// Store user + token
-localStorage.setItem(
-  "user",
-  JSON.stringify({
-    ...res.data.user,
-    token: res.data.token,
-  })
-);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          ...res.data.user,
+          token: res.data.token,
+        })
+      );
 
-// ALEX owner access
-const loggedInEmail = String(res.data.user?.email || "").toLowerCase();
+      const loggedInEmail = String(
+        res.data.user?.email || ""
+      ).toLowerCase();
 
-if (loggedInEmail === "gouravjangra782@gmail.com") {
-  localStorage.setItem("alex_owner", "true");
-} else {
-  localStorage.removeItem("alex_owner");
-}
+      if (loggedInEmail === "gouravjangra782@gmail.com") {
+        localStorage.setItem("alex_owner", "true");
+      } else {
+        localStorage.removeItem("alex_owner");
+      }
 
       alert("Login Successful");
 
@@ -64,12 +63,19 @@ if (loggedInEmail === "gouravjangra782@gmail.com") {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+    <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
       <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center">Welcome Back</h1>
-        <p className="text-center text-gray-500 mt-2">Login to continue</p>
+
+        <h1 className="text-3xl font-bold text-center">
+          Welcome Back
+        </h1>
+
+        <p className="text-center text-gray-500 mt-2">
+          Login to continue
+        </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+
           <div>
             <label>Email</label>
             <input
@@ -83,7 +89,17 @@ if (loggedInEmail === "gouravjangra782@gmail.com") {
           </div>
 
           <div>
-            <label>Password</label>
+            <div className="flex justify-between items-center">
+              <label>Password</label>
+
+              <Link
+                to="/forgot-password"
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+
             <input
               type="password"
               name="password"
@@ -95,12 +111,15 @@ if (loggedInEmail === "gouravjangra782@gmail.com") {
           </div>
 
           <button
+            type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg"
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-3 rounded-lg font-semibold"
           >
             {loading ? "Logging In..." : "Login"}
           </button>
+
         </form>
+
       </div>
     </div>
   );
