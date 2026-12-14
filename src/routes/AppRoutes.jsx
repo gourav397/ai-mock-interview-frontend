@@ -22,6 +22,7 @@ import Result from "../pages/Result";
 
 import UploadResume from "../pages/UploadResume";
 import HistoryDetail from "../pages/HistoryDetail";
+import Subscription from "../pages/Subscription/Subscription";
 
 
 // Admin Pages
@@ -81,6 +82,7 @@ function AppRoutes() {
         <Route path="/image-editor" element={<ImageEditor />} />
         <Route path="/ppt" element={<PPTGenerator />} />
         <Route path="/history-detail/:id" element={<HistoryDetail />} />
+        <Route path="/subscription" element={<Subscription />} />
 
         {/* Admin */}
         <Route path="/admin" element={<Admin />} />
