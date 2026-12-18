@@ -18,8 +18,11 @@ function Profile() {
       return;
     }
     try {
-      const u = JSON.parse(stored);
-      setUser(u);
+     const u = JSON.parse(stored);
+setUser(u);
+
+// Profile details ko API response ka wait nahi karna padega
+setLoading(false);
 
       // 🔥 Check various possible field names used by Google OAuth / Firebase
       const pictureField =
@@ -140,8 +143,8 @@ function Profile() {
   if (!user) return null;
 
   // ----- ERROR STATE -----
-  if (error && results.length === 0) {
-    return (
+if (error && results.length === 0 && !user) {
+      return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-950 to-slate-900">
         <Header user={user} navigate={navigate} />
         <div className="max-w-4xl mx-auto px-4 py-20 text-center">
