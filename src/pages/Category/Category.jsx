@@ -112,30 +112,69 @@ function Category() {
           </p>
         )}
 
-        <div className="grid md:grid-cols-4 gap-5 mt-8">
-          {categories.map((cat) => {
-            const total = getCounts(cat);
+        <>
+  <section className="mt-8">
+    <h2 className="text-2xl font-bold text-gray-900 mb-2">
+      Railway Group D — All Subjects
+    </h2>
 
-            return (
-              <div key={cat} className="bg-white p-6 rounded-xl shadow">
-                <h2 className="font-bold text-lg">{cat}</h2>
+    <p className="text-gray-500 mb-5">
+      Group D ke sabhi subjects ek jagah practice karein.
+    </p>
 
-                <p className="text-sm font-semibold text-blue-700 mt-3">
-                  Total Questions: {loading ? "Loading..." : total}
-                </p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      {groupDSubjects.map((cat) => {
+        const total = getCounts(cat);
 
-                <button
-                  onClick={() =>
-                    navigate(`/test/${encodeURIComponent(cat)}`)
-                  }
-                  className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
-                >
-                  Start Test
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        return (
+          <div key={cat} className="bg-white p-6 rounded-xl shadow">
+            <h3 className="font-bold text-lg">{cat}</h3>
+
+            <p className="text-sm font-semibold text-blue-700 mt-3">
+              Total Questions: {loading ? "Loading..." : total}
+            </p>
+
+            <button
+              onClick={() => navigate(`/test/${encodeURIComponent(cat)}`)}
+              className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
+            >
+              Start Test
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+
+  <section className="mt-12">
+    <h2 className="text-2xl font-bold text-gray-900 mb-5">
+      Other Categories
+    </h2>
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      {otherCategories.map((cat) => {
+        const total = getCounts(cat);
+
+        return (
+          <div key={cat} className="bg-white p-6 rounded-xl shadow">
+            <h3 className="font-bold text-lg">{cat}</h3>
+
+            <p className="text-sm font-semibold text-blue-700 mt-3">
+              Total Questions: {loading ? "Loading..." : total}
+            </p>
+
+            <button
+              onClick={() => navigate(`/test/${encodeURIComponent(cat)}`)}
+              className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
+            >
+              Start Test
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+</>
       </div>
     </div>
   );
