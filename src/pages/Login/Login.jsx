@@ -28,32 +28,61 @@ function Login() {
 
       const res = await API.post("/api/auth/login", formData);
 
-      localStorage.setItem("token", res.data.token);
+      const token = res.data.token;
+      const user = res.data.user;
+
+      localStorage.setItem("token", token);
 
       localStorage.setItem(
         "user",
         JSON.stringify({
-          ...res.data.user,
-          token: res.data.token,
+          ...user,
+          token,
         })
       );
 
-      const loggedInEmail = String(
-        res.data.user?.email || ""
-      ).toLowerCase();
+      const role = String(user?.role || "student").toLowerCase();
 
-      if (loggedInEmail === "gouravjangra782@gmail.com") {
+      if (role === "owner" || role === "admin") {
         localStorage.setItem("alex_owner", "true");
-      } else {
-        localStorage.removeItem("alex_owner");
+        alert("Login Successful");
+        navigate(role === "admin" ? "/admin" : "/dashboard");
+        return;
       }
 
-      alert("Login Successful");
+      localStorage.removeItem("alex_owner");
 
-      if (res.data.user.role === "admin") {
-        navigate("/admin");
-      } else {
-        navigate("/dashboard");
+      // Student subscription status check
+      try {
+        const statusRes = await API.get("/api/subscription/status");
+
+        const subscription = statusRes.data?.subscription;
+
+        const endDate = subscription?.endDate
+          ? new Date(subscription.endDate)
+          : null;
+
+        const isPremiumActive =
+          subscription?.status === "active" &&
+          endDate &&
+          !Number.isNaN(endDate.getTime()) &&
+          endDate > new Date();
+
+        alert("Login Successful");
+
+        if (isPremiumActive) {
+          navigate("/dashboard");
+        } else {
+          navigate("/subscription");
+        }
+      } catch (statusError) {
+        console.error(
+          "Subscription status check failed:",
+          statusError.response?.data || statusError.message
+        );
+
+        // Status unavailable: send student to subscription page.
+        navigate("/subscription");
       }
     } catch (error) {
       alert(error.response?.data?.message || "Login Failed");
@@ -65,7 +94,6 @@ function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
       <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
-
         <h1 className="text-3xl font-bold text-center">
           Welcome Back
         </h1>
@@ -75,7 +103,6 @@ function Login() {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-
           <div>
             <label>Email</label>
             <input
@@ -115,11 +142,9 @@ function Login() {
             disabled={loading}
             className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-3 rounded-lg font-semibold"
           >
-            {loading ? "Logging In..." : "Login"}
+            {loading ? "Checking Account..." : "Login"}
           </button>
-
         </form>
-
       </div>
     </div>
   );
