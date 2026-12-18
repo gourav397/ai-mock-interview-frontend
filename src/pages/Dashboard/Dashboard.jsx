@@ -4,17 +4,25 @@ import API from "../../services/api";
 
 function Dashboard() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+const [user, setUser] = useState(() => {
+  try {
+    const stored = localStorage.getItem("user");
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+});
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const stored = localStorage.getItem("user");
-    if (!stored) { navigate("/login"); return; }
-    const u = JSON.parse(stored);
-    setUser(u);
-    fetchResults(u.id);
-  }, [navigate]);
+ useEffect(() => {
+  if (!user) {
+    navigate("/login", { replace: true });
+    return;
+  }
+
+  fetchResults(user.id);
+}, [navigate, user]);
 
   const fetchResults = async (userId) => {
     try {
@@ -40,14 +48,6 @@ function Dashboard() {
   // Last 5 tests for quick view
   const recentTests = results.slice(0, 5);
 
-  if (loading) return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-900 to-purple-900 flex items-center justify-center">
-      <div className="text-center">
-        <div className="w-16 h-16 border-4 border-purple-400 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-        <p className="text-white/70 text-lg animate-pulse">Loading your dashboard...</p>
-      </div>
-    </div>
-  );
   
   if (!user) return null;
 
@@ -283,8 +283,12 @@ function Dashboard() {
             <span className="text-white/40 text-sm">{results.length} entries</span>
           </div>
 
-          {results.length === 0 ? (
-            <div className="text-center py-16">
+{loading ? (
+  <div className="text-center py-10 text-white/50">
+    Loading test history...
+  </div>
+) : results.length === 0 ? (
+              <div className="text-center py-16">
               <div className="text-6xl mb-4">🎯</div>
               <p className="text-white/50 text-lg">No tests yet! Start your first practice test.</p>
               <button onClick={() => navigate("/category")}
