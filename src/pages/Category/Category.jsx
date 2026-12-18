@@ -24,6 +24,18 @@ const categories = [
 
 const normalizeCategory = (value) =>
   String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+const groupDSubjects = [
+  "Haryana GK",
+  "General Knowledge",
+  "Current Affairs",
+  "Reasoning",
+  "Mathematics",
+  "General Science",
+];
+
+const otherCategories = categories.filter(
+  (cat) => !groupDSubjects.includes(cat)
+);
 
 function Category() {
   const navigate = useNavigate();
