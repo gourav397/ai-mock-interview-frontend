@@ -43,6 +43,20 @@ function Category() {
   const [bankCounts, setBankCounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+const matchesSearch = (category) => {
+  const words = normalizeCategory(searchQuery)
+    .split(" ")
+    .filter(Boolean);
+
+  const name = normalizeCategory(category);
+
+  return words.every((word) => name.includes(word));
+};
+
+const filteredGroupDSubjects = groupDSubjects.filter(matchesSearch);
+const filteredOtherCategories = otherCategories.filter(matchesSearch);
 
   useEffect(() => {
     let active = true;
@@ -106,6 +120,16 @@ function Category() {
           Har category me Easy • Medium • Hard questions available hain — roz naye add hote hain.
         </p>
 
+        <div className="mt-6 mb-6">
+  <input
+    type="text"
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    placeholder="Search exam or subject... (e.g. eng, hary, math)"
+    className="w-full max-w-xl px-5 py-3 bg-white border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+  />
+</div>
+
         {loadError && (
           <p className="text-red-600 mt-4">
             Questions count load nahi ho paya. Please refresh.
@@ -123,8 +147,8 @@ function Category() {
     </p>
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-      {groupDSubjects.map((cat) => {
-        const total = getCounts(cat);
+{filteredGroupDSubjects.map((cat) => {
+          const total = getCounts(cat);
 
         return (
           <div key={cat} className="bg-white p-6 rounded-xl shadow">
@@ -152,8 +176,8 @@ function Category() {
     </h2>
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-      {otherCategories.map((cat) => {
-        const total = getCounts(cat);
+{filteredOtherCategories.map((cat) => {
+          const total = getCounts(cat);
 
         return (
           <div key={cat} className="bg-white p-6 rounded-xl shadow">
