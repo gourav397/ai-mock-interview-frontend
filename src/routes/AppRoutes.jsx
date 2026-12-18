@@ -23,6 +23,7 @@ import Result from "../pages/Result";
 import UploadResume from "../pages/UploadResume";
 import HistoryDetail from "../pages/HistoryDetail";
 import Subscription from "../pages/Subscription/Subscription";
+import SubscriptionGate from "../components/SubscriptionGate";
 
 
 // Admin Pages
@@ -36,59 +37,65 @@ import PPTGenerator from "../pages/PPTGenerator";
 function AppRoutes() {
   return (
     <>
-      {/* 🔥 SEO — Router ke andar (useLocation isliye chahiye) */}
       <PageMeta />
 
-      <Routes>
-        {/* Public */}
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/register" element={<Register />} />
+      <SubscriptionGate>
+        <Routes>
+          {/* Public */}
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/register" element={<Register />} />
 
-        {/* Student */}
-        <Route path="/dashboard" element={<Dashboard />} />
-        {/* Private Quiz Battle */}
-<Route
-  path="/quiz-battle"
-  element={
-    <Suspense fallback={<div>Loading Quiz Battle...</div>}>
-      <QuizBattle />
-    </Suspense>
-  }
-/>
+          {/* Student */}
+          <Route path="/dashboard" element={<Dashboard />} />
 
-<Route
-  path="/quiz-battle/:roomCode"
-  element={
-    <Suspense fallback={<div>Loading Quiz Battle...</div>}>
-      <QuizBattle />
-    </Suspense>
-  }
-/>
-        <Route path="/ai-interview" element={
-  <Suspense fallback={<div className="min-h-screen bg-gray-900 flex items-center justify-center"><div className="text-purple-400">Loading...</div></div>}>
-    <AIInterview />
-  </Suspense>
-} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/upload-resume" element={<UploadResume />} />
-        <Route path="/category" element={<Category />} />
-        <Route path="/interview" element={<Interview />} />
-        <Route path="/class-exam" element={<ClassExam />} />
-        <Route path="/exam" element={<Exam />} />
-        <Route path="/test/:category" element={<Test />} />
-        <Route path="/result" element={<Result />} />
-        <Route path="/image-editor" element={<ImageEditor />} />
-        <Route path="/ppt" element={<PPTGenerator />} />
-        <Route path="/history-detail/:id" element={<HistoryDetail />} />
-        <Route path="/subscription" element={<Subscription />} />
+          <Route
+            path="/quiz-battle"
+            element={
+              <Suspense fallback={<div>Loading Quiz Battle...</div>}>
+                <QuizBattle />
+              </Suspense>
+            }
+          />
 
-        {/* Admin */}
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/admin/questions" element={<Questions />} />
-        <Route path="/admin/bulk-upload" element={<BulkUpload />} />
-      </Routes>
+          <Route
+            path="/quiz-battle/:roomCode"
+            element={
+              <Suspense fallback={<div>Loading Quiz Battle...</div>}>
+                <QuizBattle />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="/ai-interview"
+            element={
+              <Suspense fallback={<div>Loading...</div>}>
+                <AIInterview />
+              </Suspense>
+            }
+          />
+
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/upload-resume" element={<UploadResume />} />
+          <Route path="/category" element={<Category />} />
+          <Route path="/interview" element={<Interview />} />
+          <Route path="/class-exam" element={<ClassExam />} />
+          <Route path="/exam" element={<Exam />} />
+          <Route path="/test/:category" element={<Test />} />
+          <Route path="/result" element={<Result />} />
+          <Route path="/image-editor" element={<ImageEditor />} />
+          <Route path="/ppt" element={<PPTGenerator />} />
+          <Route path="/history-detail/:id" element={<HistoryDetail />} />
+          <Route path="/subscription" element={<Subscription />} />
+
+          {/* Admin */}
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/questions" element={<Questions />} />
+          <Route path="/admin/bulk-upload" element={<BulkUpload />} />
+        </Routes>
+      </SubscriptionGate>
     </>
   );
 }
