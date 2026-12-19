@@ -38,8 +38,18 @@ const otherCategories = categories.filter(
 );
 
 function Category() {
-  const navigate = useNavigate();
+const navigate = useNavigate();
 
+const [isOwner] = useState(() => {
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    return ["owner", "admin"].includes(
+      String(user.role || "").toLowerCase()
+    );
+  } catch {
+    return false;
+  }
+});
   const [bankCounts, setBankCounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -154,10 +164,11 @@ const filteredOtherCategories = otherCategories.filter(matchesSearch);
           <div key={cat} className="bg-white p-6 rounded-xl shadow">
             <h3 className="font-bold text-lg">{cat}</h3>
 
-            <p className="text-sm font-semibold text-blue-700 mt-3">
-              Total Questions: {loading ? "Loading..." : total}
-            </p>
-
+           {isOwner && (
+  <p className="text-sm font-semibold text-blue-700 mt-3">
+    Total Questions: {loading ? "Loading..." : total}
+  </p>
+)}
             <button
               onClick={() => navigate(`/test/${encodeURIComponent(cat)}`)}
               className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
@@ -183,10 +194,11 @@ const filteredOtherCategories = otherCategories.filter(matchesSearch);
           <div key={cat} className="bg-white p-6 rounded-xl shadow">
             <h3 className="font-bold text-lg">{cat}</h3>
 
-            <p className="text-sm font-semibold text-blue-700 mt-3">
-              Total Questions: {loading ? "Loading..." : total}
-            </p>
-
+           {isOwner && (
+  <p className="text-sm font-semibold text-blue-700 mt-3">
+    Total Questions: {loading ? "Loading..." : total}
+  </p>
+)}
             <button
               onClick={() => navigate(`/test/${encodeURIComponent(cat)}`)}
               className="mt-4 bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 transition"
