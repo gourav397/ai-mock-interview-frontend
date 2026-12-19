@@ -1,27 +1,37 @@
 
-import { useEffect, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
 import API from "../services/api";
 
+const SubscriptionContext = createContext({
+  hasAccess: false,
+  checking: true,
+});
+
+export const useSubscription = () => {
+  return useContext(SubscriptionContext);
+};
+
 export default function SubscriptionGate({ children }) {
-  const location = useLocation();
-  const [checking, setChecking] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
 
     const checkSubscription = async () => {
-      setChecking(true);
-
       const token =
         localStorage.getItem("token") ||
         sessionStorage.getItem("token");
 
-      // Public visitors can access public pages.
       if (!token) {
         if (!cancelled) {
-          setHasAccess(true);
+          setHasAccess(false);
           setChecking(false);
         }
         return;
@@ -39,17 +49,7 @@ export default function SubscriptionGate({ children }) {
 
       const role = String(user.role || "").toLowerCase();
 
-      // Owner/Admin bypass
       if (role === "owner" || role === "admin") {
-        if (!cancelled) {
-          setHasAccess(true);
-          setChecking(false);
-        }
-        return;
-      }
-
-      // Subscription page must remain accessible.
-      if (location.pathname === "/subscription") {
         if (!cancelled) {
           setHasAccess(true);
           setChecking(false);
@@ -90,19 +90,13 @@ export default function SubscriptionGate({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname]);
+  }, []);
 
-  if (checking) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        Checking subscription...
-      </div>
-    );
-  }
-
-  if (!hasAccess) {
-    return <Navigate to="/subscription" replace />;
-  }
-
-  return children;
+  return (
+    <SubscriptionContext.Provider
+      value={{ hasAccess, checking }}
+    >
+      {children}
+    </SubscriptionContext.Provider>
+  );
 }

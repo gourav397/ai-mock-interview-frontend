@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import API from "../../services/api";
+import { useSubscription } from "../../components/SubscriptionGate";
 
 const TIME_LIMITS = {
   Easy: 30 * 60,
@@ -18,6 +19,7 @@ const QUESTION_COUNTS = {
 const REQUEST_TIMEOUT = 240000;
 function Interview() {
   const navigate = useNavigate();
+  const { hasAccess, checking } = useSubscription();
 
   const [jobRole, setJobRole] = useState("");
   const [experience, setExperience] = useState("Fresher");
@@ -77,6 +79,12 @@ function Interview() {
 
  
   const startInterview = async () => {
+    if (checking) return;
+
+if (!hasAccess) {
+  navigate("/subscription");
+  return;
+}
     if (loading) return;
 
     const category = jobRole.trim();
@@ -354,6 +362,10 @@ function Interview() {
     .map(({ index }) => index);
 
   const saveResult = async () => {
+    if (checking || !hasAccess) {
+  navigate("/subscription");
+  return;
+}
     if (saving || saved) return;
 
     setSaving(true);
@@ -562,13 +574,20 @@ function Interview() {
                 </p>
               </div>
 
-              <button
-                onClick={startInterview}
-                disabled={loading}
-                className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 py-4 text-lg font-bold text-white transition-all hover:shadow-lg hover:shadow-purple-600/30 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading ? "⏳ Preparing..." : "🚀 Start Interview"}
-              </button>
+           <button
+  onClick={startInterview}
+  disabled={loading || checking}
+  className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 py-4 text-lg font-bold text-white transition-all hover:shadow-lg hover:shadow-purple-600/30 disabled:cursor-not-allowed disabled:opacity-50"
+>
+  {checking
+    ? "Checking subscription..."
+    : loading
+    ? "⏳ Preparing..."
+    : hasAccess
+    ? "🚀 Start Interview"
+    : "🔒 Subscribe to Start Interview"}
+</button>
+              
 
               {loading && (
                 <div className="text-center">
@@ -1082,12 +1101,20 @@ function Interview() {
               </button>
 
               <button
-                onClick={saveResult}
-                disabled={saving || saved}
-                className="flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-3 font-bold text-white shadow-lg transition hover:shadow-purple-600/30 disabled:opacity-50"
-              >
-                {saving ? "⏳ Saving..." : saved ? "✅ Saved" : "💾 Save Result"}
-              </button>
+  onClick={saveResult}
+  disabled={saving || saved || checking || !hasAccess}
+  className="flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-3 font-bold text-white shadow-lg transition hover:shadow-purple-600/30 disabled:opacity-50"
+>
+  {checking
+    ? "Checking subscription..."
+    : saving
+    ? "⏳ Saving..."
+    : saved
+    ? "✅ Saved"
+    : !hasAccess
+    ? "🔒 Subscribe to Save"
+    : "💾 Save Result"}
+</button>
 
               {saved && savedResultId && (
                 <button

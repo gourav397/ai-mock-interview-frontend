@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../../services/quizBattleApi";
+import { useSubscription } from "../../components/SubscriptionGate";
 
 const getToken = () => localStorage.getItem("token");
 
@@ -37,6 +38,7 @@ const getQuestionText = (question) =>
 function QuizBattle() {
   const navigate = useNavigate();
   const { roomCode } = useParams();
+  const { hasAccess, checking } = useSubscription();
 
   const [category, setCategory] = useState("Haryana GK");
   const [difficulty, setDifficulty] = useState("Medium");
@@ -71,8 +73,7 @@ function QuizBattle() {
     myStatus === "submitted" || myStatus === "expired";
 
   const getBattle = useCallback(async () => {
-    if (!roomCode) return null;
-
+if (!roomCode || checking || !hasAccess) return null;
     const response = await API.get(
       `/quiz-battles/${roomCode}`,
       { headers: getHeaders() }
@@ -86,11 +87,13 @@ function QuizBattle() {
     }
 
     return data;
-  }, [roomCode]);
+}, [roomCode, checking, hasAccess]); useEffect(() => {
+  if (!roomCode || checking) return;
 
-  useEffect(() => {
-    if (!roomCode) return;
-
+  if (!hasAccess) {
+    navigate("/subscription");
+    return;
+  }
     let active = true;
 
     const load = async () => {
@@ -128,19 +131,16 @@ function QuizBattle() {
     return () => {
       active = false;
     };
-  }, [roomCode]);
-
+}, [roomCode, checking, hasAccess]);
   // Waiting room aur opponent progress refresh
   useEffect(() => {
-    if (!roomCode || !battle) return;
-
+if (!roomCode || !battle || checking || !hasAccess) return;
     const interval = setInterval(() => {
       getBattle().catch(() => {});
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [roomCode, battle, getBattle]);
-
+}, [roomCode, battle, getBattle, checking, hasAccess]);
   // Individual timer
   useEffect(() => {
     if (!isStarted || isSubmitted) return;
@@ -165,6 +165,12 @@ function QuizBattle() {
 
   const createBattle = async (e) => {
     e.preventDefault();
+    if (checking) return;
+
+if (!hasAccess) {
+  navigate("/subscription");
+  return;
+}
 
     try {
       setLoading(true);
@@ -204,6 +210,12 @@ function QuizBattle() {
 
   const joinBattle = async (e) => {
     e.preventDefault();
+      if (checking) return;
+
+  if (!hasAccess) {
+    navigate("/subscription");
+    return;
+  }
 
     const code = joinCode.trim().toUpperCase();
 
@@ -234,6 +246,12 @@ function QuizBattle() {
   };
 
   const startBattle = async () => {
+      if (checking) return;
+
+  if (!hasAccess) {
+    navigate("/subscription");
+    return;
+  }
     try {
       setLoading(true);
       setError("");
@@ -256,8 +274,12 @@ function QuizBattle() {
   };
 
   const submitBattle = useCallback(async () => {
-    if (submitting || autoSubmitRef.current || !roomCode) return;
+if (checking || !hasAccess) {
+  navigate("/subscription");
+  return;
+}
 
+if (submitting || autoSubmitRef.current || !roomCode) return;
     autoSubmitRef.current = true;
     setSubmitting(true);
 
@@ -278,8 +300,15 @@ function QuizBattle() {
     } finally {
       setSubmitting(false);
     }
-  }, [answers, getBattle, roomCode, submitting]);
-
+}, [
+  answers,
+  getBattle,
+  roomCode,
+  submitting,
+  checking,
+  hasAccess,
+  navigate,
+]);
   // Time over hone par automatic submit
   useEffect(() => {
     if (

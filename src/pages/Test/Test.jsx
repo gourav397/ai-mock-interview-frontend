@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../../services/api";
 import { GROUP_D_TOPICS } from "../../constants/haryanaTopics";
+import { useSubscription } from "../../components/SubscriptionGate";
 const TIME_LIMITS = {
   Easy: 45 * 60,
   Medium: 60 * 60,
@@ -11,6 +12,7 @@ const TIME_LIMITS = {
 function Test() {
   const { category } = useParams();
   const navigate = useNavigate();
+  const { hasAccess, checking } = useSubscription();
 
   const [difficulty, setDifficulty] = useState("Medium");
 const topicOptions = GROUP_D_TOPICS[category] || [];
@@ -223,8 +225,13 @@ useEffect(() => {
 
   // ---------- SAVE RESULT ----------
   const saveResult = async () => {
-    if (saving || saved) return;
-    setSaving(true);
+  if (checking || !hasAccess) {
+    navigate("/subscription");
+    return;
+  }
+
+  if (saving || saved) return;
+  setSaving(true);
 
     try {
       const user = JSON.parse(localStorage.getItem("user"));
@@ -389,16 +396,29 @@ useEffect(() => {
                 </div>
               </div>
 
-              <button
-                onClick={startTest}
-                disabled={loading}
-                className="w-full py-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-purple-600/30 transition-all disabled:opacity-50 text-lg"
-              >
-                {loading
-                  ? "⏳ Questions load ho rahe hain..."
-                  : "🚀 Start Test"}
-              </button>
+             <button
+  onClick={() => {
+    if (checking) return;
 
+    if (!hasAccess) {
+      navigate("/subscription");
+      return;
+    }
+
+    startTest();
+  }}
+  disabled={loading || checking}
+  className="w-full py-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-purple-600/30 transition-all disabled:opacity-50 text-lg"
+>
+  {checking
+    ? "Checking subscription..."
+    : loading
+    ? "⏳ Questions load ho rahe hain..."
+    : hasAccess
+    ? "🚀 Start Test"
+    : "🔒 Subscribe to Start Test"}
+</button>
+            
               {loading && (
                 <p className="text-purple-300 text-sm text-center animate-pulse">
                   ⏳ Question bank se load ho raha hai... sirf 2-3 second
