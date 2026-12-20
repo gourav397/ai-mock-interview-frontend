@@ -73,6 +73,7 @@ const [user, setUser] = useState(() => {
                 { to: "/category", label: "📘 Class 11/12" },
                 { to: "/dashboard", label: "Dashboard", active: true },
                { to: "/profile", label: "Profile" },
+               { to: "/study-notes", label: "📚 Study Notes" },
 { to: "/support", label: "Help & Support" },
               ].map((link) => (
                 <Link key={link.to} to={link.to}
@@ -141,6 +142,13 @@ const [user, setUser] = useState(() => {
 <button onClick={() => navigate("/ai-interview")}
   className="px-5 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 text-white font-bold rounded-xl shadow-lg shadow-pink-600/30 hover:shadow-pink-600/50 hover:scale-105 transition-all duration-200">
   🎙️ AI Interview
+</button>
+
+<button
+  onClick={() => navigate("/study-notes")}
+  className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold rounded-xl shadow-lg hover:scale-105 transition-all duration-200"
+>
+  📚 Study Notes
 </button>
         </div>
 
@@ -215,6 +223,14 @@ const [user, setUser] = useState(() => {
                 className="w-full p-3 bg-gradient-to-r from-purple-600/30 to-blue-600/30 rounded-xl border border-purple-400/20 text-white font-semibold flex items-center gap-3 hover:from-purple-600/50 hover:to-blue-600/50 transition-all">
                 <span className="text-2xl">📝</span>
                 <span className="text-left">Practice Test — Choose category</span>
+                <button
+  onClick={() => navigate("/study-notes")}
+  className="w-full p-3 bg-gradient-to-r from-indigo-600/30 to-blue-600/30 rounded-xl border border-indigo-400/20 text-white font-semibold flex items-center gap-3 hover:from-indigo-600/50 hover:to-blue-600/50 transition-all"
+>
+  <span className="text-2xl">📚</span>
+  <span className="text-left">Group D Study Notes — Learn Topics</span>
+  <span className="ml-auto text-indigo-300">→</span>
+</button>
                 <span className="ml-auto text-purple-300">→</span>
               </button>
               {/*

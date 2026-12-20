@@ -33,6 +33,8 @@ import Questions from "../pages/Admin/Questions/Questions";
 import BulkUpload from "../pages/Admin/BulkUpload/BulkUpload";
 import Category from "../pages/Category/Category";
 import PPTGenerator from "../pages/PPTGenerator";
+import AdminStudyNotes from "../pages/Admin/StudyNotes";
+import StudyNotes from "../pages/StudyNotes/StudyNotes";
 
 
 
@@ -52,6 +54,7 @@ function AppRoutes() {
 
           {/* Student */}
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/study-notes" element={<StudyNotes />} />
 
           <Route
             path="/quiz-battle"
@@ -93,10 +96,11 @@ function AppRoutes() {
           <Route path="/history-detail/:id" element={<HistoryDetail />} />
           <Route path="/subscription" element={<Subscription />} />
 
-          {/* Admin */}
-          <Route path="/admin" element={<Admin />} />
-          <Route path="/admin/questions" element={<Questions />} />
-          <Route path="/admin/bulk-upload" element={<BulkUpload />} />
+         {/* Admin */}
+<Route path="/admin" element={<Admin />} />
+<Route path="/admin/questions" element={<Questions />} />
+<Route path="/admin/bulk-upload" element={<BulkUpload />} />
+<Route path="/admin/study-notes" element={<AdminStudyNotes />} />          
         </Routes>
       </SubscriptionGate>
     </>
