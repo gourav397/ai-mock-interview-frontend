@@ -86,6 +86,16 @@ const [user, setUser] = useState(() => {
               ))}
             </nav>
 
+            {/* Mobile Help & Support */}
+<div className="md:hidden">
+  <button
+    onClick={() => navigate("/support")}
+    className="px-3 py-2 rounded-lg bg-purple-600/20 border border-purple-400/30 text-purple-200 text-xs font-semibold"
+  >
+    🛟 Support
+  </button>
+</div>
+
             {/* Right side */}
             <div className="flex items-center gap-3">
               <button onClick={() => navigate("/")} className="text-white/50 hover:text-white text-sm transition hidden sm:block">🌐 हिंदी</button>
