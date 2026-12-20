@@ -86,13 +86,20 @@ const [user, setUser] = useState(() => {
               ))}
             </nav>
 
-            {/* Mobile Help & Support */}
+            {/* Highlighted Mobile Help & Support */}
 <div className="md:hidden">
   <button
     onClick={() => navigate("/support")}
-    className="px-3 py-2 rounded-lg bg-purple-600/20 border border-purple-400/30 text-purple-200 text-xs font-semibold"
+    className="flex items-center gap-2 px-4 py-2.5 rounded-xl
+    bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-400
+    text-gray-950 font-extrabold text-sm
+    border-2 border-yellow-200
+    shadow-lg shadow-orange-500/40
+    hover:scale-105 active:scale-95 transition-all duration-200"
   >
-    🛟 Support
+    <span className="text-lg">🛟</span>
+    <span>HELP & SUPPORT</span>
+    <span className="animate-pulse">●</span>
   </button>
 </div>
 
