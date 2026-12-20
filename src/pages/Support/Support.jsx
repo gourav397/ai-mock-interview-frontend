@@ -402,3 +402,59 @@ export default function Support() {
     </div>
   );
 }
+function ProtectedScreenshot({ ticketId, token, label }) {
+  const [imageUrl, setImageUrl] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let objectUrl = "";
+
+    const loadImage = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/support/tickets/${ticketId}/screenshot`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Screenshot load nahi hua.");
+        }
+
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
+        setImageUrl(objectUrl);
+      } catch (err) {
+        setError(err.message);
+      }
+    };
+
+    loadImage();
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [ticketId, token]);
+
+  if (error) {
+    return <p className="mt-3 text-sm text-red-600">{error}</p>;
+  }
+
+  if (!imageUrl) {
+    return <p className="mt-3 text-sm text-gray-500">Loading screenshot...</p>;
+  }
+
+  return (
+    <a
+      href={imageUrl}
+      target="_blank"
+      rel="noreferrer"
+      className="mt-3 inline-block text-sm font-medium text-blue-600 hover:underline"
+    >
+      {label}
+    </a>
+  );
+}
