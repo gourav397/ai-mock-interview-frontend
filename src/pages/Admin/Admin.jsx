@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../../services/api";
+import SupportTickets from "./SupportTickets";
 
 function Admin() {
   const navigate = useNavigate();
@@ -275,6 +276,10 @@ function Admin() {
               Approve sirf tab karna jab actual amount PhonePe, GPay ya
               bank statement mein credit confirm ho.
             </p>
+                      {/* MANUAL HELP & SUPPORT */}
+          <div className="mt-10 border-t pt-8">
+            <SupportTickets />
+          </div>
           </div>
 
           <button

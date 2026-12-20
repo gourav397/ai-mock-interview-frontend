@@ -72,7 +72,8 @@ const [user, setUser] = useState(() => {
                 { to: "/", label: "Home" },
                 { to: "/category", label: "📘 Class 11/12" },
                 { to: "/dashboard", label: "Dashboard", active: true },
-                { to: "/profile", label: "Profile" },
+               { to: "/profile", label: "Profile" },
+{ to: "/support", label: "Help & Support" },
               ].map((link) => (
                 <Link key={link.to} to={link.to}
                   className={`text-sm font-semibold transition-all ${

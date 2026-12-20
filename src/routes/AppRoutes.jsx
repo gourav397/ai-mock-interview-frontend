@@ -24,6 +24,7 @@ import UploadResume from "../pages/UploadResume";
 import HistoryDetail from "../pages/HistoryDetail";
 import Subscription from "../pages/Subscription/Subscription";
 import SubscriptionGate from "../components/SubscriptionGate";
+import Support from "../pages/Support/Support";
 
 
 // Admin Pages
@@ -32,6 +33,7 @@ import Questions from "../pages/Admin/Questions/Questions";
 import BulkUpload from "../pages/Admin/BulkUpload/BulkUpload";
 import Category from "../pages/Category/Category";
 import PPTGenerator from "../pages/PPTGenerator";
+
 
 
 function AppRoutes() {
@@ -46,6 +48,7 @@ function AppRoutes() {
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/support" element={<Support />} />
 
           {/* Student */}
           <Route path="/dashboard" element={<Dashboard />} />
