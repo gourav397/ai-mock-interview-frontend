@@ -20,6 +20,7 @@ export default function SupportTickets() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState("");
+  
 
   const loadTickets = async () => {
     try {

@@ -310,11 +310,19 @@ export default function StudyNotes() {
                         </p>
                       )}
 
-                      <p className="text-xs text-slate-500 mt-3">
-                        {pyq.verified
-                          ? `Verified PYQ${pyq.year ? ` · ${pyq.year}` : ""}`
-                          : "Practice Question"}
-                      </p>
+                      <div className="text-xs text-slate-400 mt-3 space-y-1">
+  {pyq.exam && <p>Exam: {pyq.exam}</p>}
+
+  {pyq.date && <p>Date: {pyq.date}</p>}
+
+  {pyq.shift && <p>Shift: {pyq.shift}</p>}
+
+  {pyq.verified
+    ? <p className="text-green-400">
+        Verified PYQ {pyq.year ? `· ${pyq.year}` : ""}
+      </p>
+    : <p className="text-yellow-400">Practice Question</p>}
+</div>
                     </div>
                   ))}
                 </div>

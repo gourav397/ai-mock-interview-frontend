@@ -150,6 +150,23 @@ function Admin() {
                 View
               </button>
             </div>
+            {/* STUDY NOTES */}
+<div className="border-2 border-indigo-300 rounded-xl p-5 bg-indigo-50">
+  <h2 className="text-xl font-bold text-indigo-900">
+    📚 Study Notes
+  </h2>
+
+  <p className="text-gray-600 mt-2">
+    Group D subject-wise notes create, edit and publish karo.
+  </p>
+
+  <button
+    className="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded"
+    onClick={() => navigate("/admin/study-notes")}
+  >
+    Manage Notes
+  </button>
+</div>
           </div>
 
           <div className="mt-10 border-t pt-8">

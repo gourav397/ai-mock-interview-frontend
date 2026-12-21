@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from "react";
 import axios from "axios";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const BULK_BATCH_SIZE = 100;
 
 const SUBJECT_TOPICS = {
   "Haryana GK": [
@@ -46,7 +46,7 @@ const SUBJECT_TOPICS = {
     "International Organisations",
     "Miscellaneous GK",
   ],
-  "Reasoning": [
+  Reasoning: [
     "Analogy",
     "Classification",
     "Number Series",
@@ -68,7 +68,7 @@ const SUBJECT_TOPICS = {
     "Paper Folding and Cutting",
     "Figure Completion",
   ],
-  "Mathematics": [
+  Mathematics: [
     "Number System",
     "Simplification",
     "LCM and HCF",
@@ -149,6 +149,49 @@ const EMPTY_NOTE = {
 const inputClass =
   "w-full mt-1 p-3 rounded-lg bg-slate-800 border border-slate-600 text-white";
 
+const normalizeQuestion = (value = "") =>
+  String(value)
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+const cleanMarkdown = (value = "") =>
+  String(value)
+    .trim()
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .trim();
+
+const cleanQuestionText = (value = "") => {
+  let text = cleanMarkdown(value);
+
+  // Repeated question numbers remove karo.
+  let previous;
+
+  do {
+    previous = text;
+
+    text = text
+      .replace(
+        /^\s*(?:Q(?:uestion)?\s*)?\d+\s*[.)\-:]\s*/i,
+        ""
+      )
+      .trim();
+  } while (text !== previous);
+
+  return text;
+};
+
+const makeBatches = (items, batchSize = BULK_BATCH_SIZE) => {
+  const batches = [];
+
+  for (let index = 0; index < items.length; index += batchSize) {
+    batches.push(items.slice(index, index + batchSize));
+  }
+
+  return batches;
+};
+
 export default function StudyNotes() {
   const [notes, setNotes] = useState([]);
   const [form, setForm] = useState(EMPTY_NOTE);
@@ -157,7 +200,8 @@ export default function StudyNotes() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-    // Bulk PYQ Import States
+  const [showNotesPreview, setShowNotesPreview] = useState(false);
+
   const [bulkText, setBulkText] = useState("");
   const [bulkPreview, setBulkPreview] = useState([]);
   const [bulkErrors, setBulkErrors] = useState([]);
@@ -256,7 +300,9 @@ export default function StudyNotes() {
   const removeFact = (index) => {
     setForm((prev) => ({
       ...prev,
-      importantFacts: prev.importantFacts.filter((_, i) => i !== index),
+      importantFacts: prev.importantFacts.filter(
+        (_, i) => i !== index
+      ),
     }));
   };
 
@@ -334,128 +380,235 @@ export default function StudyNotes() {
     }));
   };
 
-  // Normalize question text for duplicate checking
-  const normalizeQuestion = (value = "") =>
-    String(value)
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, "");
-
-  // Parse bulk pasted questions
+  
+  // Parse bulk questions in common formats with robust answer matching.
   const parseBulkQuestions = () => {
-    const blocks = bulkText
-      .split(/(?=^\s*(?:Q(?:uestion)?\s*)?\d+\s*[.)\:-])/gim)
-      .map((item) => item.trim())
-      .filter(Boolean);
+    const source = bulkText.replace(/\r/g, "").trim();
+
+    if (!source) {
+      setBulkPreview([]);
+      setBulkErrors([]);
+      setBulkResult("");
+      return;
+    }
+
+    const questionStart =
+      /^\s*(?:\*\*)?\s*(?:(?:Q(?:uestion)?\s*)?\d+)(?:\s*[.)\-:]\s*|\s+)/i;
+
+    const lines = source.split("\n");
+    const blocks = [];
+    let current = [];
+
+    for (const rawLine of lines) {
+      const line = cleanMarkdown(rawLine);
+      if (!line) continue;
+     
+
+      if (questionStart.test(line)) {
+        if (current.length) blocks.push(current);
+        current = [line];
+      } else if (current.length) {
+        current.push(line);
+      } else {
+        current = [line];
+      }
+    }
+
+    if (current.length) blocks.push(current);
 
     const parsed = [];
     const errors = [];
 
-    blocks.forEach((block, index) => {
-      const lines = block
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
+    blocks.forEach((block, blockIndex) => {
+     const questionLines = [];
+const options = ["", "", "", ""];
 
-      const questionLines = [];
-      const options = ["", "", "", ""];
-      let answer = "";
-      let explanation = "";
+let answer = "";
+let explanation = "";
+let readingExplanation = false;
+let questionExam = "";
+let questionDate = "";
+let questionShift = "";
 
-      lines.forEach((line) => {
-        const optionMatch = line.match(/^([A-D])\s*[\).:\-]\s*(.+)$/i);
+      for (const rawLine of block) {
+        const line = cleanMarkdown(rawLine);
+        if (!line) continue;
+
+                // Har question ki exam details extract karo.
+        const examMatch = line.match(
+          /^\s*\*{0,2}Exam\*{0,2}\s*[:\-]\s*(.+)$/i
+        );
+
+        if (examMatch) {
+          questionExam = examMatch[1].trim();
+          continue;
+        }
+
+        const dateMatch = line.match(
+          /^\s*\*{0,2}(?:Exam\s*)?Date\*{0,2}\s*[:\-]\s*(.+)$/i
+        );
+
+        if (dateMatch) {
+          questionDate = dateMatch[1].trim();
+          continue;
+        }
+
+        const shiftMatch = line.match(
+          /^\s*\*{0,2}Shift\*{0,2}\s*[:\-]\s*(.+)$/i
+        );
+
+        if (shiftMatch) {
+          questionShift = shiftMatch[1].trim();
+          continue;
+        }
+
+        const optionMatch = line.match(
+          /^\s*(?:\*\*)?([A-D])(?:\*\*)?\s*[\).:\-]\s*(.+?)\s*$/i
+        );
 
         if (optionMatch) {
+          readingExplanation = false;
           const optionIndex =
             optionMatch[1].toUpperCase().charCodeAt(0) - 65;
+
           options[optionIndex] = optionMatch[2].trim();
-          return;
+          continue;
         }
 
         const answerMatch = line.match(
-          /^(?:correct\s*)?answer\s*[:\-]\s*(.+)$/i
+          /^\s*(?:(?:correct\s*)?answer|ans|सही\s*उत्तर|उत्तर)\s*[:\-]\s*(.+)$/i
         );
 
         if (answerMatch) {
+          readingExplanation = false;
           answer = answerMatch[1].trim();
-          return;
+          continue;
         }
 
         const explanationMatch = line.match(
-          /^(?:explanation|व्याख्या)\s*[:\-]\s*(.*)$/i
+          /^\s*(?:explanation|व्याख्या)\s*[:\-]\s*(.*)$/i
         );
 
         if (explanationMatch) {
+          readingExplanation = true;
           explanation = explanationMatch[1].trim();
-          return;
+          continue;
         }
 
-        const questionMatch = line.match(
-          /^(?:Q(?:uestion)?\s*)?\d+\s*[.)\:-]\s*(.*)$/i
+        if (readingExplanation) {
+          explanation += (explanation ? " " : "") + line;
+          continue;
+        }
+
+        const numberedMatch = line.match(
+          /^\s*(?:(?:Q(?:uestion)?\s*)?\d+)(?:\s*[.)\-:]\s*|\s+)(.*)$/i
         );
 
-        if (questionMatch) {
-          questionLines.push(questionMatch[1].trim());
-          return;
-        }
+        if (numberedMatch) {
+  if (numberedMatch[1]?.trim()) {
+    questionLines.push(
+      cleanQuestionText(numberedMatch[1])
+    );
+  }
+  continue;
+}
 
         if (options.every((option) => !option) && !answer) {
           questionLines.push(line);
         }
-      });
+      }
 
-      const question = questionLines.join(" ").trim();
-
+const question = cleanQuestionText(
+  questionLines.join(" ")
+);
       if (
         !question ||
-        options.some((option) => !option) ||
+        options.some((option) => !option.trim()) ||
         !answer
       ) {
         errors.push(
-          `Question ${index + 1}: Question, four options ya answer missing hai.`
+          `Question ${blockIndex + 1}: Question, four options ya answer missing hai.`
         );
         return;
       }
 
-      const answerIndex = answer.match(/^[A-D]$/i)
-        ? answer.toUpperCase().charCodeAt(0) - 65
-        : -1;
+      const cleanAnswer = answer
+        .replace(/^\s*(?:option|विकल्प)\s*/i, "")
+        .trim();
 
-      const correctAnswer =
-        answerIndex >= 0
-          ? options[answerIndex]
-          : options.find(
-              (option) =>
-                normalizeQuestion(option) === normalizeQuestion(answer)
-            );
+      // First try to identify an answer label such as B, (B), B), B. or B) Haryana.
+     const labelMatch = cleanAnswer.match(
+  /^\s*[\(\[]?([A-D])[\)\].:\-\s]*(.*)$/i
+);
+
+let correctAnswer = "";
+
+if (labelMatch) {
+  const answerIndex =
+    labelMatch[1].toUpperCase().charCodeAt(0) - 65;
+
+  // Explicit A/B/C/D label ko priority do.
+  correctAnswer = options[answerIndex];
+}
+      // If no valid label was found, match the complete answer text.
+      if (!correctAnswer) {
+        const normalizedAnswer = normalizeQuestion(cleanAnswer);
+
+        correctAnswer = options.find(
+          (option) =>
+            normalizeQuestion(option) === normalizedAnswer
+        ) || "";
+      }
+
+      // Also support answer text containing an option label and its text.
+      if (!correctAnswer) {
+        const normalizedAnswer = normalizeQuestion(cleanAnswer);
+
+        correctAnswer = options.find((option) => {
+          const normalizedOption = normalizeQuestion(option);
+          return (
+            normalizedOption &&
+            normalizedAnswer === normalizedOption
+          );
+        }) || "";
+      }
 
       if (!correctAnswer) {
         errors.push(
-          `Question ${index + 1}: Correct answer options se match nahi karta.`
+          `Question ${blockIndex + 1}: Answer "${answer}" options se match nahi karta.`
         );
         return;
       }
 
-      parsed.push({
-        question,
-        options,
-        correctAnswer,
-        explanation,
-        exam: bulkExam.trim() || "Group D",
-        year: bulkYear ? Number(bulkYear) : null,
-        source: bulkSource.trim(),
-        verified: false,
-      });
+     const dateYearMatch = questionDate.match(/\b(?:19|20|21)\d{2}\b/);
+
+parsed.push({
+  question,
+  options,
+  correctAnswer,
+  explanation,
+  exam: questionExam || bulkExam.trim() || "Group D",
+  year: dateYearMatch
+    ? Number(dateYearMatch[0])
+    : bulkYear
+      ? Number(bulkYear)
+      : null,
+  date: questionDate,
+  shift: questionShift,
+  source: bulkSource.trim(),
+  verified: false,
+});
     });
 
-    // Remove duplicate questions within pasted content
     const uniqueQuestions = [];
     const seen = new Set();
+    let pastedDuplicateCount = 0;
 
     parsed.forEach((item) => {
       const key = normalizeQuestion(item.question);
 
-      if (seen.has(key)) {
-        errors.push(`Duplicate question skipped: ${item.question}`);
+      if (!key || seen.has(key)) {
+        pastedDuplicateCount++;
         return;
       }
 
@@ -463,13 +616,110 @@ export default function StudyNotes() {
       uniqueQuestions.push(item);
     });
 
+    if (pastedDuplicateCount > 0) {
+      errors.push(
+        `${pastedDuplicateCount} duplicate questions pasted content ke andar mile aur skip hue.`
+      );
+    }
+
     setBulkPreview(uniqueQuestions);
     setBulkErrors(errors);
     setBulkResult("");
+    setError("");
   };
 
+  // Create note metadata without replacing existing PYQs.
+  const createNoteWithoutQuestions = async () => {
+    if (!form.topic.trim() || !form.title.trim()) {
+      throw new Error("Bulk questions save karne se pehle Topic aur Title bharo.");
+    }
 
-    // Save all parsed questions
+    const payload = {
+      ...form,
+      sections: form.sections
+        .filter(
+          (section) =>
+            section.heading.trim() && section.content.trim()
+        )
+        .map((section, index) => ({
+          ...section,
+          order: index,
+        })),
+      formulas: form.formulas.filter((item) => item.trim()),
+      importantFacts: form.importantFacts.filter(
+        (item) => item.title.trim() && item.detail.trim()
+      ),
+      pyqs: [],
+    };
+
+    const response = await axios.post(
+      `${API}/api/study-notes`,
+      payload,
+      { headers: headers() }
+    );
+
+    const createdNote = response.data.note || response.data;
+
+    const noteId =
+      createdNote._id ||
+      createdNote.note?._id ||
+      response.data.noteId;
+
+    if (!noteId) {
+      throw new Error(
+        "Note create ho gaya, lekin response mein note ID nahi mili."
+      );
+    }
+
+    setEditingId(noteId);
+
+    return noteId;
+  };
+
+  // Send questions in batches of 100.
+  const appendQuestionsInBatches = async (noteId, questions) => {
+    let addedCount = 0;
+    let duplicateCount = 0;
+    let invalidCount = 0;
+    let completedCount = 0;
+
+    const batches = makeBatches(questions, BULK_BATCH_SIZE);
+
+    for (let index = 0; index < batches.length; index++) {
+      const batch = batches[index];
+
+      setBulkResult(
+        `Saving batch ${index + 1}/${batches.length}... ${completedCount}/${questions.length} questions processed.`
+      );
+
+      const response = await axios.post(
+        `${API}/api/study-notes/${noteId}/pyqs/bulk`,
+        { pyqs: batch },
+        { headers: headers() }
+      );
+
+      const result = response.data || {};
+
+      addedCount += Number(result.addedCount || 0);
+      duplicateCount += Number(result.duplicateCount || 0);
+      invalidCount += Number(result.invalidCount || 0);
+
+      completedCount += batch.length;
+
+      setBulkResult(
+        `Saving... ${completedCount}/${questions.length} processed | Added: ${addedCount} | Duplicates: ${duplicateCount} | Invalid: ${invalidCount}`
+      );
+    }
+
+    return {
+      addedCount,
+      duplicateCount,
+      invalidCount,
+      completedCount,
+    };
+  };
+
+  // Save bulk pasted questions.
   const saveBulkQuestions = async () => {
     if (bulkPreview.length === 0) {
       setError("Pehle questions paste karke Parse & Preview karo.");
@@ -478,53 +728,22 @@ export default function StudyNotes() {
 
     setError("");
     setMessage("");
-    setBulkResult("");
+    setBulkLoading(true);
 
-    // New note: questions ko form mein add karo.
-    if (!editingId) {
-      const existing = new Set(
-        form.pyqs.map((item) => normalizeQuestion(item.question))
-      );
+    try {
+      let noteId = editingId;
 
-      const newQuestions = bulkPreview.filter(
-        (item) => !existing.has(normalizeQuestion(item.question))
-      );
-
-      const duplicateCount = bulkPreview.length - newQuestions.length;
-
-      if (newQuestions.length === 0) {
-        setBulkResult("Saare questions pehle se form mein available hain.");
-        return;
+      if (!noteId) {
+        noteId = await createNoteWithoutQuestions();
       }
 
-      setForm((prev) => ({
-        ...prev,
-        pyqs: [...prev.pyqs, ...newQuestions],
-      }));
-
-      setBulkResult(
-        `${newQuestions.length} questions form mein add hue. ${duplicateCount} duplicates skip hue. Ab Save Notes click karo.`
+      const result = await appendQuestionsInBatches(
+        noteId,
+        bulkPreview
       );
 
-      setBulkPreview([]);
-      setBulkText("");
-      return;
-    }
-
-    // Existing note: backend endpoint se append karo.
-    try {
-      setBulkLoading(true);
-
-      const response = await axios.post(
-        `${API}/api/study-notes/${editingId}/pyqs/bulk`,
-        { pyqs: bulkPreview },
-        { headers: headers() }
-      );
-
-      const result = response.data;
-
       setBulkResult(
-        `Added: ${result.addedCount}, Duplicates: ${result.duplicateCount}, Invalid: ${result.invalidCount}`
+        `Import complete! Added: ${result.addedCount} | Duplicates: ${result.duplicateCount} | Invalid: ${result.invalidCount} | Total processed: ${result.completedCount}`
       );
 
       setBulkPreview([]);
@@ -532,23 +751,25 @@ export default function StudyNotes() {
 
       await loadNotes();
 
-      // Updated note ko form mein bhi refresh karo.
-      const updatedNote = await axios.get(
+      const refreshedResponse = await axios.get(
         `${API}/api/study-notes/admin/all`,
         { headers: headers() }
       );
 
-      const refreshedNote = (updatedNote.data.notes || []).find(
-        (note) => note._id === editingId
-      );
+      const refreshedNote = (
+        refreshedResponse.data.notes || []
+      ).find((note) => String(note._id) === String(noteId));
 
       if (refreshedNote) {
         editNote(refreshedNote);
       }
+
+      setMessage("Bulk questions successfully save ho gaye.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Bulk questions save nahi ho sake."
+          err.message ||
+          "Bulk questions save nahi ho sake. Jo batches save ho chuke hain, woh database mein safe hain. Dobara import karne par duplicates skip hone chahiye."
       );
     } finally {
       setBulkLoading(false);
@@ -560,8 +781,50 @@ export default function StudyNotes() {
       ...EMPTY_NOTE,
       sections: [{ heading: "", content: "", order: 0 }],
     });
+
     setEditingId(null);
+    setShowNotesPreview(false);
+    setBulkText("");
+    setBulkPreview([]);
+    setBulkErrors([]);
+    setBulkResult("");
   };
+
+  // Save note metadata and append PYQs separately.
+
+// ADMIN: Delete all Group D PYQs
+const deleteAllPyqs = async () => {
+  const confirmed = window.confirm(
+    "Group D ke SAARE saved PYQs delete ho jayenge. Study Notes aur topics safe rahenge. Ye action undo nahi hoga. Kya aap sure hain?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    const response = await axios.delete(
+      `${API}/api/study-notes/admin/pyqs/all`,
+      { headers: headers() }
+    );
+
+    setMessage(
+      response.data.message || "All Group D PYQs delete ho gaye."
+    );
+
+    resetForm();
+    await loadNotes();
+  } catch (error) {
+    setError(
+      error.response?.data?.message ||
+      "PYQs delete nahi ho paye."
+    );
+  } finally {
+    setSaving(false);
+  }
+};
 
   const saveNote = async (event) => {
     event.preventDefault();
@@ -573,24 +836,27 @@ export default function StudyNotes() {
       return;
     }
 
-   if (
-  !form.sections.some(
-    (section) => section.heading.trim() && section.content.trim()
-  ) &&
-  !form.pyqs.some(
-    (item) => item.question.trim() && item.correctAnswer.trim()
-  ) &&
-  !form.importantFacts.some(
-    (item) => item.title.trim() && item.detail.trim()
-  ) &&
-  !form.formulas.some((item) => item.trim()) &&
-  !form.revisionNotes.trim()
-) {
-  setError(
-    "Kam se kam ek section, PYQ, important fact, formula ya revision note add karo."
-  );
-  return;
-}
+    if (
+      !form.sections.some(
+        (section) =>
+          section.heading.trim() && section.content.trim()
+      ) &&
+      !form.pyqs.some(
+        (item) =>
+          item.question.trim() && item.correctAnswer.trim()
+      ) &&
+      !form.importantFacts.some(
+        (item) => item.title.trim() && item.detail.trim()
+      ) &&
+      !form.formulas.some((item) => item.trim()) &&
+      !form.revisionNotes.trim()
+    ) {
+      setError(
+        "Kam se kam ek section, PYQ, important fact, formula ya revision note add karo."
+      );
+      return;
+    }
+
     try {
       setSaving(true);
 
@@ -609,33 +875,59 @@ export default function StudyNotes() {
         importantFacts: form.importantFacts.filter(
           (item) => item.title.trim() && item.detail.trim()
         ),
-        pyqs: form.pyqs.filter(
-          (item) =>
-            item.question.trim() && item.correctAnswer.trim()
-        ),
+        pyqs: [],
       };
 
-      if (editingId) {
+      let noteId = editingId;
+
+      if (noteId) {
         await axios.patch(
-          `${API}/api/study-notes/${editingId}`,
+          `${API}/api/study-notes/${noteId}`,
           payload,
           { headers: headers() }
         );
-        setMessage("Notes successfully update ho gaye.");
       } else {
-        await axios.post(
+        const response = await axios.post(
           `${API}/api/study-notes`,
           payload,
           { headers: headers() }
         );
-        setMessage("Notes successfully create ho gaye.");
+
+        const createdNote = response.data.note || response.data;
+
+        noteId =
+          createdNote._id ||
+          createdNote.note?._id ||
+          response.data.noteId;
+
+        if (!noteId) {
+          throw new Error(
+            "Note create ho gaya, lekin note ID nahi mili."
+          );
+        }
       }
 
+      const manualQuestions = form.pyqs.filter(
+        (item) =>
+          item.question?.trim() &&
+          item.correctAnswer?.trim() &&
+          Array.isArray(item.options) &&
+          item.options.length === 4 &&
+          item.options.every((option) => String(option).trim())
+      );
+
+      if (manualQuestions.length > 0) {
+        await appendQuestionsInBatches(noteId, manualQuestions);
+      }
+
+      setMessage("Notes successfully save ho gaye.");
       resetForm();
       await loadNotes();
     } catch (err) {
       setError(
-        err.response?.data?.message || "Notes save nahi ho sake."
+        err.response?.data?.message ||
+          err.message ||
+          "Notes save nahi ho sake."
       );
     } finally {
       setSaving(false);
@@ -644,6 +936,7 @@ export default function StudyNotes() {
 
   const editNote = (note) => {
     setEditingId(note._id);
+
     setForm({
       subject: note.subject || "Haryana GK",
       topic: note.topic || "",
@@ -684,6 +977,7 @@ export default function StudyNotes() {
   const togglePublish = async (note) => {
     try {
       setError("");
+
       await axios.patch(
         `${API}/api/study-notes/${note._id}/publish`,
         { isPublished: !note.isPublished },
@@ -706,17 +1000,24 @@ export default function StudyNotes() {
   };
 
   const deleteNote = async (note) => {
-    if (!window.confirm(`"${note.title}" delete karna hai?`)) return;
+    if (!window.confirm(`"${note.title}" delete karna hai?`)) {
+      return;
+    }
 
     try {
       setError("");
+
       await axios.delete(
         `${API}/api/study-notes/${note._id}`,
         { headers: headers() }
       );
 
       setMessage("Notes delete ho gaye.");
-      if (editingId === note._id) resetForm();
+
+      if (editingId === note._id) {
+        resetForm();
+      }
+
       await loadNotes();
     } catch (err) {
       setError(
@@ -729,7 +1030,9 @@ export default function StudyNotes() {
     <div className="min-h-screen bg-slate-950 text-white p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-8">
         <div>
-          <h1 className="text-3xl font-bold">Group D Study Notes</h1>
+          <h1 className="text-3xl font-bold">
+            Group D Study Notes
+          </h1>
           <p className="text-slate-400 mt-2">
             6 subjects ke topic-wise notes create, edit aur publish karo.
           </p>
@@ -757,7 +1060,9 @@ export default function StudyNotes() {
 
           <div className="grid md:grid-cols-2 gap-4">
             <label className="block">
-              <span className="text-sm text-slate-300">Subject</span>
+              <span className="text-sm text-slate-300">
+                Subject
+              </span>
               <select
                 value={form.subject}
                 onChange={(e) =>
@@ -778,7 +1083,9 @@ export default function StudyNotes() {
             </label>
 
             <label className="block">
-              <span className="text-sm text-slate-300">Topic</span>
+              <span className="text-sm text-slate-300">
+                Topic
+              </span>
               <select
                 value={
                   SUBJECT_TOPICS[form.subject]?.includes(form.topic)
@@ -799,18 +1106,24 @@ export default function StudyNotes() {
                 required
               >
                 <option value="">Select Topic</option>
+
                 {SUBJECT_TOPICS[form.subject]?.map((topic) => (
                   <option key={topic} value={topic}>
                     {topic}
                   </option>
                 ))}
-                <option value="CUSTOM_TOPIC">+ Add Custom Topic</option>
+
+                <option value="CUSTOM_TOPIC">
+                  + Add Custom Topic
+                </option>
               </select>
 
               {!SUBJECT_TOPICS[form.subject]?.includes(form.topic) && (
                 <input
                   value={form.topic}
-                  onChange={(e) => updateField("topic", e.target.value)}
+                  onChange={(e) =>
+                    updateField("topic", e.target.value)
+                  }
                   placeholder="Enter custom topic"
                   className={inputClass}
                   required
@@ -819,10 +1132,14 @@ export default function StudyNotes() {
             </label>
 
             <label className="block md:col-span-2">
-              <span className="text-sm text-slate-300">Notes Title</span>
+              <span className="text-sm text-slate-300">
+                Notes Title
+              </span>
               <input
                 value={form.title}
-                onChange={(e) => updateField("title", e.target.value)}
+                onChange={(e) =>
+                  updateField("title", e.target.value)
+                }
                 placeholder="Chapter title"
                 className={inputClass}
                 required
@@ -830,7 +1147,9 @@ export default function StudyNotes() {
             </label>
 
             <label className="block md:col-span-2">
-              <span className="text-sm text-slate-300">Description</span>
+              <span className="text-sm text-slate-300">
+                Description
+              </span>
               <textarea
                 value={form.description}
                 onChange={(e) =>
@@ -842,10 +1161,14 @@ export default function StudyNotes() {
             </label>
 
             <label className="block">
-              <span className="text-sm text-slate-300">Language</span>
+              <span className="text-sm text-slate-300">
+                Language
+              </span>
               <select
                 value={form.language}
-                onChange={(e) => updateField("language", e.target.value)}
+                onChange={(e) =>
+                  updateField("language", e.target.value)
+                }
                 className={inputClass}
               >
                 <option>Bilingual</option>
@@ -875,7 +1198,9 @@ export default function StudyNotes() {
 
           <section className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-lg">Chapter Sections</h3>
+              <h3 className="font-bold text-lg">
+                Chapter Sections
+              </h3>
               <button
                 type="button"
                 onClick={addSection}
@@ -894,6 +1219,7 @@ export default function StudyNotes() {
                   <span className="font-semibold">
                     Section {index + 1}
                   </span>
+
                   {form.sections.length > 1 && (
                     <button
                       type="button"
@@ -908,7 +1234,11 @@ export default function StudyNotes() {
                 <input
                   value={section.heading}
                   onChange={(e) =>
-                    updateSection(index, "heading", e.target.value)
+                    updateSection(
+                      index,
+                      "heading",
+                      e.target.value
+                    )
                   }
                   placeholder="Section heading"
                   className={inputClass}
@@ -917,7 +1247,11 @@ export default function StudyNotes() {
                 <textarea
                   value={section.content}
                   onChange={(e) =>
-                    updateSection(index, "content", e.target.value)
+                    updateSection(
+                      index,
+                      "content",
+                      e.target.value
+                    )
                   }
                   rows={6}
                   placeholder="Detailed notes content..."
@@ -929,7 +1263,9 @@ export default function StudyNotes() {
 
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-lg">Important Facts</h3>
+              <h3 className="font-bold text-lg">
+                Important Facts
+              </h3>
               <button
                 type="button"
                 onClick={addFact}
@@ -952,6 +1288,7 @@ export default function StudyNotes() {
                   placeholder="Fact title"
                   className={inputClass}
                 />
+
                 <textarea
                   value={fact.detail}
                   onChange={(e) =>
@@ -961,6 +1298,7 @@ export default function StudyNotes() {
                   rows={2}
                   className={inputClass}
                 />
+
                 <button
                   type="button"
                   onClick={() => removeFact(index)}
@@ -974,7 +1312,9 @@ export default function StudyNotes() {
 
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-lg">Formulas / Tricks</h3>
+              <h3 className="font-bold text-lg">
+                Formulas / Tricks
+              </h3>
               <button
                 type="button"
                 onClick={addFormula}
@@ -988,10 +1328,13 @@ export default function StudyNotes() {
               <div key={index} className="flex gap-2">
                 <input
                   value={formula}
-                  onChange={(e) => updateFormula(index, e.target.value)}
+                  onChange={(e) =>
+                    updateFormula(index, e.target.value)
+                  }
                   placeholder="Enter formula or shortcut"
                   className={inputClass}
                 />
+
                 <button
                   type="button"
                   onClick={() => removeFormula(index)}
@@ -1003,16 +1346,14 @@ export default function StudyNotes() {
             ))}
           </section>
 
-
-          {/* BULK PASTE QUESTIONS */}
           <section className="rounded-xl border border-blue-500/40 bg-slate-800 p-5 space-y-4">
             <div>
               <h3 className="text-lg font-bold text-blue-300">
                 Bulk Paste Questions
               </h3>
               <p className="mt-1 text-sm text-slate-400">
-                Ek saath 100–1000 questions paste karo. Questions ka format
-                neeche diye example jaisa hona chahiye.
+                Ek saath 100–1000 ya usse zyada questions paste karo.
+                Questions automatically 100-100 ke batches mein save honge.
               </p>
             </div>
 
@@ -1067,7 +1408,7 @@ Explanation: 5 multiplied by 5 is 25.`}
             <button
               type="button"
               onClick={parseBulkQuestions}
-              disabled={!bulkText.trim()}
+              disabled={!bulkText.trim() || bulkLoading}
               className="rounded-lg bg-blue-600 px-5 py-3 font-semibold hover:bg-blue-500 disabled:opacity-50"
             >
               Parse & Preview
@@ -1076,7 +1417,7 @@ Explanation: 5 multiplied by 5 is 25.`}
             {bulkPreview.length > 0 && (
               <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-4">
                 <p className="font-bold text-green-300">
-                  {bulkPreview.length} valid questions ready
+                  {bulkPreview.length} valid unique questions ready
                 </p>
 
                 <div className="mt-3 max-h-80 space-y-3 overflow-y-auto">
@@ -1101,6 +1442,20 @@ Explanation: 5 multiplied by 5 is 25.`}
                       <p className="text-sm text-green-300">
                         Answer: {item.correctAnswer}
                       </p>
+
+                      {(item.exam || item.date || item.shift) && (
+  <p className="mt-1 text-xs text-blue-300">
+    {item.exam && `Exam: ${item.exam}`}
+    {item.date && ` | Date: ${item.date}`}
+    {item.shift && ` | Shift: ${item.shift}`}
+  </p>
+)}
+
+                      {item.explanation && (
+                        <p className="text-xs text-slate-400 mt-1">
+                          Explanation: {item.explanation}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1108,6 +1463,7 @@ Explanation: 5 multiplied by 5 is 25.`}
                 {bulkPreview.length > 10 && (
                   <p className="mt-2 text-xs text-slate-400">
                     Pehle 10 questions preview mein dikh rahe hain.
+                    Total: {bulkPreview.length}
                   </p>
                 )}
 
@@ -1119,7 +1475,7 @@ Explanation: 5 multiplied by 5 is 25.`}
                 >
                   {bulkLoading
                     ? "Saving Questions..."
-                    : "Save All Questions"}
+                    : `Save All ${bulkPreview.length} Questions`}
                 </button>
               </div>
             )}
@@ -1127,14 +1483,23 @@ Explanation: 5 multiplied by 5 is 25.`}
             {bulkErrors.length > 0 && (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4">
                 <p className="font-bold text-red-300">
-                  {bulkErrors.length} questions mein errors:
+                  {bulkErrors.length} parser warnings/errors:
                 </p>
 
                 {bulkErrors.slice(0, 20).map((item, index) => (
-                  <p key={index} className="mt-1 text-sm text-red-300">
+                  <p
+                    key={index}
+                    className="mt-1 text-sm text-red-300"
+                  >
                     {item}
                   </p>
                 ))}
+
+                {bulkErrors.length > 20 && (
+                  <p className="mt-2 text-xs text-red-200">
+                    Baaki errors display nahi kiye gaye hain.
+                  </p>
+                )}
               </div>
             )}
 
@@ -1145,12 +1510,12 @@ Explanation: 5 multiplied by 5 is 25.`}
             )}
           </section>
 
-
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-lg">
                 PYQs / Practice Questions
               </h3>
+
               <button
                 type="button"
                 onClick={addPyq}
@@ -1161,8 +1526,9 @@ Explanation: 5 multiplied by 5 is 25.`}
             </div>
 
             <p className="text-xs text-amber-300">
-              Verified sirf tab select karo jab exam/year ka reliable source
-              available ho. Bina verification ke ise practice question rakho.
+              Verified sirf tab select karo jab exam/year ka reliable
+              source available ho. Bina verification ke ise practice
+              question rakho.
             </p>
 
             {form.pyqs.map((item, index) => (
@@ -1171,7 +1537,10 @@ Explanation: 5 multiplied by 5 is 25.`}
                 className="border border-slate-700 rounded-xl p-4 space-y-3"
               >
                 <div className="flex justify-between">
-                  <h4 className="font-semibold">Question {index + 1}</h4>
+                  <h4 className="font-semibold">
+                    Question {index + 1}
+                  </h4>
+
                   <button
                     type="button"
                     onClick={() => removePyq(index)}
@@ -1196,7 +1565,11 @@ Explanation: 5 multiplied by 5 is 25.`}
                     key={optionIndex}
                     value={option}
                     onChange={(e) =>
-                      updatePyqOption(index, optionIndex, e.target.value)
+                      updatePyqOption(
+                        index,
+                        optionIndex,
+                        e.target.value
+                      )
                     }
                     placeholder={`Option ${optionIndex + 1}`}
                     className={inputClass}
@@ -1206,7 +1579,11 @@ Explanation: 5 multiplied by 5 is 25.`}
                 <input
                   value={item.correctAnswer}
                   onChange={(e) =>
-                    updatePyq(index, "correctAnswer", e.target.value)
+                    updatePyq(
+                      index,
+                      "correctAnswer",
+                      e.target.value
+                    )
                   }
                   placeholder="Correct answer (exact option text)"
                   className={inputClass}
@@ -1231,6 +1608,7 @@ Explanation: 5 multiplied by 5 is 25.`}
                     placeholder="Exam name"
                     className={inputClass}
                   />
+
                   <input
                     type="number"
                     min="1900"
@@ -1262,7 +1640,11 @@ Explanation: 5 multiplied by 5 is 25.`}
                     type="checkbox"
                     checked={item.verified}
                     onChange={(e) =>
-                      updatePyq(index, "verified", e.target.checked)
+                      updatePyq(
+                        index,
+                        "verified",
+                        e.target.checked
+                      )
                     }
                   />
                   Source verified — mark as actual PYQ
@@ -1272,7 +1654,86 @@ Explanation: 5 multiplied by 5 is 25.`}
           </section>
 
           <label className="block">
-            <span className="text-sm text-slate-300">Revision Notes</span>
+            <span className="text-sm text-slate-300">
+              Revision Notes
+            </span>
+{/* NOTES PREVIEW */}
+<section className="space-y-3">
+  <button
+    type="button"
+    onClick={() => setShowNotesPreview((prev) => !prev)}
+    className="bg-purple-600 hover:bg-purple-500 px-5 py-3 rounded-lg font-bold"
+  >
+    {showNotesPreview ? "Hide Preview" : "Preview Notes"}
+  </button>
+
+  {showNotesPreview && (
+    <div className="bg-white text-slate-900 rounded-xl p-5 md:p-8 space-y-6">
+      <div>
+        <p className="text-sm text-blue-700 font-semibold">
+          {form.subject} / {form.topic}
+        </p>
+        <h2 className="text-2xl font-bold mt-2">
+          {form.title || "Notes Title"}
+        </h2>
+        <p className="text-slate-600 mt-2">
+          {form.description}
+        </p>
+      </div>
+
+      {form.sections.map((section, index) => (
+        <div key={index} className="space-y-2">
+          <h3 className="text-xl font-bold border-b pb-2">
+            {section.heading || `Section ${index + 1}`}
+          </h3>
+          <div className="whitespace-pre-wrap leading-7">
+            {section.content}
+          </div>
+        </div>
+      ))}
+
+      {form.importantFacts.some(
+        (fact) => fact.title.trim() || fact.detail.trim()
+      ) && (
+        <div>
+          <h3 className="text-xl font-bold mb-3">
+            Important Facts
+          </h3>
+          {form.importantFacts.map((fact, index) => (
+            <div key={index} className="mb-3">
+              <p className="font-bold">{fact.title}</p>
+              <p className="whitespace-pre-wrap">{fact.detail}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {form.formulas.some((item) => item.trim()) && (
+        <div>
+          <h3 className="text-xl font-bold mb-3">
+            Formulas / Tricks
+          </h3>
+          <ul className="list-disc pl-6 space-y-2">
+            {form.formulas.filter((item) => item.trim()).map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {form.revisionNotes.trim() && (
+        <div>
+          <h3 className="text-xl font-bold mb-2">
+            Quick Revision
+          </h3>
+          <p className="whitespace-pre-wrap leading-7">
+            {form.revisionNotes}
+          </p>
+        </div>
+      )}
+    </div>
+  )}
+</section>
             <textarea
               value={form.revisionNotes}
               onChange={(e) =>
@@ -1284,18 +1745,27 @@ Explanation: 5 multiplied by 5 is 25.`}
             />
           </label>
 
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-6 py-3 rounded-lg font-bold"
-            >
-              {saving
-                ? "Saving..."
-                : editingId
-                  ? "Update Notes"
-                  : "Save Notes"}
-            </button>
+         <div className="flex flex-wrap gap-3">
+  <button
+    type="button"
+    onClick={deleteAllPyqs}
+    disabled={saving || bulkLoading}
+    className="bg-red-700 hover:bg-red-600 disabled:opacity-50 px-6 py-3 rounded-lg font-bold"
+  >
+    Delete All PYQs
+  </button>
+
+  <button
+    type="submit"
+    disabled={saving || bulkLoading}
+    className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-6 py-3 rounded-lg font-bold"
+  >
+    {saving
+      ? "Saving..."
+      : editingId
+        ? "Update Notes"
+        : "Save Notes"}
+  </button>
 
             {editingId && (
               <button
@@ -1335,11 +1805,17 @@ Explanation: 5 multiplied by 5 is 25.`}
                     <p className="text-sm text-blue-400">
                       {note.subject}
                     </p>
+
                     <h3 className="font-bold text-lg">
                       {note.title}
                     </h3>
+
                     <p className="text-sm text-slate-400">
                       {note.topic}
+                    </p>
+
+                    <p className="text-xs text-slate-500 mt-1">
+                      {note.pyqs?.length || 0} questions
                     </p>
                   </div>
 
